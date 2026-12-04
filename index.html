@@ -1,0 +1,538 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GOHANCHAT</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #020805;
+  color: #00ff66;
+  font-family: Consolas, monospace;
+  min-height: 100vh;
+}
+
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  opacity: .35;
+}
+
+.container {
+  width: 92%;
+  max-width: 650px;
+  margin: 45px auto;
+  padding: 24px;
+  background: rgba(0,15,5,.96);
+  border: 1px solid #00ff66;
+  border-radius: 12px;
+  box-shadow: 0 0 25px #00ff6640;
+}
+
+h1 {
+  text-align: center;
+  font-size: 34px;
+  text-shadow: 0 0 15px #00ff66;
+}
+
+h2 { text-align: center; }
+
+p { text-align: center; }
+
+input {
+  width: 100%;
+  padding: 14px;
+  margin: 10px 0;
+  background: #001b0a;
+  border: 1px solid #00ff66;
+  color: #00ff66;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 16px;
+}
+
+button {
+  padding: 13px;
+  background: #00ff66;
+  color: #001b0a;
+  border: 0;
+  border-radius: 5px;
+  font-weight: bold;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+button:hover { background: #9affb7; }
+
+.full {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.hidden { display: none !important; }
+
+.error {
+  color: #ff5555;
+  min-height: 20px;
+}
+
+#messages {
+  height: 300px;
+  overflow-y: auto;
+  border: 1px solid #00ff66;
+  padding: 12px;
+  background: #000b04;
+  border-radius: 5px;
+}
+
+.message {
+  padding: 10px;
+  margin-bottom: 8px;
+  background: #00250c;
+  border-left: 3px solid #00ff66;
+  overflow-wrap: anywhere;
+}
+
+.message strong { color: #a4ffbd; }
+
+.message small {
+  display: block;
+  color: #73b987;
+  margin-top: 5px;
+}
+
+.chat-input {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.chat-input input {
+  flex: 1;
+  min-width: 0;
+}
+
+.leave {
+  width: 100%;
+  margin-top: 15px;
+  background: #ff3333;
+  color: white;
+}
+
+.admin {
+  border: 1px solid #ffcc00;
+  padding: 15px;
+  margin-top: 20px;
+  border-radius: 8px;
+}
+
+.admin h2 { color: #ffcc00; }
+
+.admin button {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.status {
+  color: #72ff99;
+  font-size: 12px;
+}
+
+footer {
+  text-align: center;
+  font-size: 11px;
+  margin-top: 25px;
+  color: #478d5b;
+}
+
+#flyingLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.fly {
+  position: absolute;
+  white-space: nowrap;
+  color: #00ff66;
+  font-size: 20px;
+  font-weight: bold;
+  text-shadow: 0 0 10px #00ff66;
+  animation: flyAcross 10s linear infinite;
+}
+
+@keyframes flyAcross {
+  from {
+    transform: translateX(-110vw) rotate(-5deg);
+  }
+  to {
+    transform: translateX(110vw) rotate(5deg);
+  }
+}
+
+#stopFlying {
+  position: fixed;
+  z-index: 30;
+  right: 12px;
+  top: 12px;
+  background: #ff3333;
+  color: white;
+  pointer-events: auto;
+}
+
+@media(max-width: 450px) {
+  h1 { font-size: 27px; }
+  .container { margin: 25px auto; padding: 17px; }
+  #messages { height: 260px; }
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="matrix"></canvas>
+<div id="flyingLayer"></div>
+<button id="stopFlying" class="hidden"
+onclick="stopFlying()">STOP EFFECT</button>
+
+<!-- INTRO -->
+<section class="container" id="intro">
+  <h1>GOHANCHAT</h1>
+  <p>INITIALIZING MATRIX...</p>
+  <p>WELCOME TO THE NETWORK</p>
+  <button class="full" onclick="show('gate')">
+    ENTER SYSTEM
+  </button>
+</section>
+
+<!-- GATE -->
+<section class="container hidden" id="gate">
+  <h1>ACCESS GATE</h1>
+  <p>Enter the secret password.</p>
+
+  <input id="gatePassword"
+  type="password"
+  placeholder="Gate password">
+
+  <button class="full" onclick="checkGate()">
+    UNLOCK
+  </button>
+
+  <p class="error" id="gateError"></p>
+</section>
+
+<!-- NAME -->
+<section class="container hidden" id="nameScreen">
+  <h1>IDENTIFICATION</h1>
+  <p>What is your name?</p>
+
+  <input id="username"
+  maxlength="20"
+  placeholder="Enter your name">
+
+  <button class="full" onclick="saveName()">
+    CONTINUE
+  </button>
+
+  <p class="error" id="nameError"></p>
+</section>
+
+<!-- WELCOME -->
+<section class="container hidden" id="welcome">
+  <h1>ACCESS GRANTED</h1>
+  <h2 id="welcomeName"></h2>
+  <p>Welcome to GOHANCHAT.</p>
+  <p>The Matrix network is ready.</p>
+
+  <button class="full" onclick="openChat()">
+    ENTER CHAT
+  </button>
+</section>
+
+<!-- CHAT -->
+<section class="container hidden" id="chat">
+  <h1>GOHANCHAT</h1>
+
+  <p class="status">● SESSION ACTIVE</p>
+  <p id="userDisplay"></p>
+
+  <div id="messages"></div>
+
+  <div class="chat-input">
+    <input id="chatInput"
+    maxlength="300"
+    placeholder="Type a message..."
+    onkeydown="if(event.key==='Enter')sendMessage()">
+
+    <button onclick="sendMessage()">SEND</button>
+  </div>
+
+  <!-- ADMIN PANEL -->
+  <div id="adminPanel" class="admin hidden">
+    <h2>ADMIN CONTROL</h2>
+    <p>Welcome, Administrator.</p>
+    <p>GOHANCHAT ADMIN SYSTEM</p>
+
+    <button onclick="startFlying()">
+      #FLYING TEXT
+    </button>
+
+    <button onclick="stopFlying()">
+      STOP FLYING TEXT
+    </button>
+
+    <p id="adminStatus"></p>
+  </div>
+
+  <button class="leave" onclick="leaveChat()">
+    LEAVE AND DELETE SESSION
+  </button>
+
+  <footer>
+    GOHANCHAT // MATRIX NETWORK
+  </footer>
+</section>
+
+<script>
+
+// ===================================
+// CONFIGURATION
+// ===================================
+
+const GATE_PASSWORD = "QPSOHAHA";
+const ADMIN_TRIGGER = "juniorstress123";
+const ADMIN_PASSWORD = "SKIBIDIDOPDOPDOP";
+
+const STORAGE = sessionStorage;
+
+let isAdmin = false;
+let flyingTimer = null;
+
+// ===================================
+// MATRIX BACKGROUND
+// ===================================
+
+const canvas = document.getElementById("matrix");
+const ctx = canvas.getContext("2d");
+
+let fontSize = 15;
+let columns = [];
+
+function resizeMatrix() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  columns = Array(
+    Math.ceil(canvas.width / fontSize)
+  ).fill(1);
+}
+
+window.addEventListener("resize", resizeMatrix);
+resizeMatrix();
+
+function drawMatrix() {
+  ctx.fillStyle = "rgba(0,0,0,0.08)";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  ctx.fillStyle = "#00ff66";
+  ctx.font = fontSize + "px monospace";
+
+  columns.forEach((y,i) => {
+    const char = String.fromCharCode(
+      0x30A0 + Math.random() * 96
+    );
+
+    ctx.fillText(char, i * fontSize, y * fontSize);
+
+    if (
+      y * fontSize > canvas.height &&
+      Math.random() > .975
+    ) {
+      columns[i] = 0;
+    }
+
+    columns[i]++;
+  });
+}
+
+setInterval(drawMatrix, 45);
+
+// ===================================
+// SCREEN NAVIGATION
+// ===================================
+
+function show(id) {
+  document.querySelectorAll(".container")
+    .forEach(el => el.classList.add("hidden"));
+
+  document.getElementById(id)
+    .classList.remove("hidden");
+}
+
+// ===================================
+// GATE PASSWORD
+// ===================================
+
+function checkGate() {
+  const password =
+    document.getElementById("gatePassword").value;
+
+  if(password === GATE_PASSWORD) {
+    STORAGE.setItem("gatePassed","yes");
+    show("nameScreen");
+  } else {
+    document.getElementById("gateError")
+      .textContent = "ACCESS DENIED.";
+  }
+}
+
+// ===================================
+// USERNAME
+// ===================================
+
+function saveName() {
+  const name =
+    document.getElementById("username")
+      .value.trim();
+
+  if(!name) {
+    document.getElementById("nameError")
+      .textContent = "Please enter your name.";
+    return;
+  }
+
+  STORAGE.setItem("username",name);
+  STORAGE.setItem("chatMessages","[]");
+
+  document.getElementById("welcomeName")
+    .textContent = "HELLO, " + name.toUpperCase();
+
+  show("welcome");
+}
+
+// ===================================
+// OPEN CHAT
+// ===================================
+
+function openChat() {
+  const name = STORAGE.getItem("username");
+
+  if(!name || STORAGE.getItem("gatePassed") !== "yes") {
+    leaveChat();
+    return;
+  }
+
+  document.getElementById("userDisplay")
+    .textContent = "USER: " + name;
+
+  show("chat");
+  renderMessages();
+}
+
+// ===================================
+// CHAT STORAGE
+// ===================================
+
+function getMessages() {
+  try {
+    return JSON.parse(
+      STORAGE.getItem("chatMessages") || "[]"
+    );
+  } catch {
+    return [];
+  }
+}
+
+// ===================================
+// SEND MESSAGE + ADMIN TRIGGER
+// ===================================
+
+function sendMessage() {
+  const input = document.getElementById("chatInput");
+  const message = input.value.trim();
+
+  if(!message) return;
+
+  input.value = "";
+
+  // Secret admin activation
+  if(message === ADMIN_TRIGGER) {
+    const password = prompt("ADMIN PASSWORD:");
+
+    if(password === ADMIN_PASSWORD) {
+      isAdmin = true;
+
+      document.getElementById("adminPanel")
+        .classList.remove("hidden");
+
+      document.getElementById("adminStatus")
+        .textContent = "ADMIN ACCESS GRANTED.";
+
+    } else {
+      alert("ACCESS DENIED.");
+    }
+
+    return;
+  }
+
+  const messages = getMessages();
+
+  messages.push({
+    username: STORAGE.getItem("username"),
+    text: message,
+    time: new Date().toLocaleTimeString()
+  });
+
+  STORAGE.setItem(
+    "chatMessages",
+    JSON.stringify(messages)
+  );
+
+  renderMessages();
+}
+
+// ===================================
+// DISPLAY MESSAGES
+// ===================================
+
+function renderMessages() {
+  const area = document.getElementById("messages");
+
+  area.replaceChildren();
+
+  getMessages().forEach(msg => {
+    const box = document.createElement("div");
+    box.className = "message";
+
+    const name = document.createElement("strong");
+    name.textContent = msg.username + ": ";
+
+    const text = document.createElement("span");
+    text.textContent = msg.text;
+
+    const time = document.createElement("small");
+    time.textContent = msg.time;
+
+    box.append(name,text,time);
+    area.appendChild(box);
+  });
+
+  area.scrollTop = area.scrollHeight;
+}
+
+// ===================================
+// ADMIN FLYING TEXT
+// ===================================
+
+function startFlying() {
+  if(!isAdmin) return;
